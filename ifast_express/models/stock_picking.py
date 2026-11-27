@@ -126,9 +126,12 @@ class StockPicking(models.Model):
         data = self.env["ifast.connector"]._signed_post("/odoo/awb", {"picking_ids": pickings.ids[:100]}, timeout=90)
         if not data.get("ok") or not data.get("pdf"):
             raise UserError(data.get("message") or _("Nothing to print: send the deliveries to iFAST first."))
-        attachment = self.env["ir.attachment"].create({
+        attachments = self.env["ir.attachment"]
+        # Odoo 20 dropped "datas": the base64 content goes in "raw" there.
+        content_field = "datas" if "datas" in attachments._fields else "raw"
+        attachment = attachments.create({
             "name": data.get("file_name") or "iFAST-AWB.pdf",
-            "datas": data["pdf"],
+            content_field: data["pdf"],
             "mimetype": "application/pdf",
             "res_model": "stock.picking",
             # Always on a delivery, so the file is never an orphan only its creator can open.

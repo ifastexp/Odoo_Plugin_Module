@@ -101,6 +101,30 @@ class TestIfastExpress(TransactionCase):
         picking.carrier_tracking_ref = "F000651"
         self.assertFalse(picking.ifast_send_error)
 
+    def test_print_awb_attaches_the_pdf(self):
+        """The AWB PDF from iFAST is saved on the delivery (Odoo 20 takes it in "raw", older versions in "datas")."""
+        import base64
+        picking = self.env["stock.picking"].create({
+            "partner_id": self.partner.id,
+            "picking_type_id": self.env.ref("stock.picking_type_out").id,
+            "location_id": self.env.ref("stock.stock_location_stock").id,
+            "location_dest_id": self.env.ref("stock.stock_location_customers").id,
+            "carrier_id": self.carrier.id,
+            "carrier_tracking_ref": "F000652",
+        })
+        pdf = b"%PDF-1.4\n% iFAST test label\n"
+        answer = {"ok": True, "pdf": base64.b64encode(pdf).decode(), "file_name": "iFAST-AWB-F000652.pdf"}
+        with patch("odoo.addons.ifast_express.models.ifast_connector.requests.post", return_value=FakeResponse(answer)):
+            action = picking.action_ifast_print_awb()
+        attachment = self.env["ir.attachment"].search([("res_model", "=", "stock.picking"), ("res_id", "=", picking.id)])
+        self.assertEqual(attachment.name, "iFAST-AWB-F000652.pdf")
+        raw = attachment.raw
+        if not isinstance(raw, bytes):  # Odoo 20: a file value
+            with raw.open() as handle:
+                raw = handle.read()
+        self.assertEqual(raw, pdf)
+        self.assertIn("/web/content/%s" % attachment.id, action["url"])
+
     def test_send_shipping_raises_when_refused(self):
         picking = self.env["stock.picking"].create({
             "partner_id": self.partner.id,
