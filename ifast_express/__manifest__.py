@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     "name": "iFAST Express",
-    "version": "18.0.1.0.0",
+    "version": "15.0.1.0.1",
     "category": "Inventory/Delivery",
     "summary": "Ship with iFAST Express (UAE): delivery prices at checkout, send deliveries, AWB labels and tracking",
     "description": """
@@ -21,7 +21,7 @@ Connect your Odoo to iFAST Express, the UAE same-day and next-day courier.
     "website": "https://ifast.express",
     "support": "support@ifast.express",
     "license": "LGPL-3",
-    "depends": ["stock_delivery"],
+    "depends": ["delivery"],
     "external_dependencies": {"python": ["requests"]},
     "data": [
         "data/ifast_data.xml",
