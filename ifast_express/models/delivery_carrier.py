@@ -3,6 +3,8 @@
 from odoo import _, fields, models
 from odoo.exceptions import UserError
 
+from .ifast_connector import get_param, set_param
+
 TRACKING_URL = "https://ifast.express/en/track-shipment?tracking_number=%s"
 # The shipper's own "Other cities" price (AED), kept from iFAST's last good answer. Shown when iFAST cannot answer in
 # time, never one of the cheaper or dearer categories (Same City, Western Abu Dhabi, Western Al Ain).
@@ -27,7 +29,6 @@ class DeliveryCarrier(models.Model):
             "country_code": partner.country_id.code or "",
         }
         connector = self.env["ifast.connector"]
-        params = self.env["ir.config_parameter"].sudo()
         try:
             # Short: this runs on every quotation and website checkout.
             data = connector._signed_post("/odoo/rates", payload, timeout=8)
@@ -43,8 +44,8 @@ class DeliveryCarrier(models.Model):
         if isinstance(fallback_now, (int, float)) and fallback_now >= 0:
             stored = "%.2f" % fallback_now
             # Written only when it changes: this runs on every checkout.
-            if params.get_param(PARAM_FALLBACK_PRICE) != stored:
-                params.set_param(PARAM_FALLBACK_PRICE, stored)
+            if get_param(self.env, PARAM_FALLBACK_PRICE) != stored:
+                set_param(self.env, PARAM_FALLBACK_PRICE, stored)
         price = float(data.get("price") or 0.0)
         currency = self.env["res.currency"].search([("name", "=", data.get("currency") or "AED")], limit=1)
         if order.currency_id and currency != order.currency_id:
@@ -55,7 +56,7 @@ class DeliveryCarrier(models.Model):
         return {"success": True, "price": price, "error_message": False, "warning_message": False}
 
     def _ifast_fallback_price(self):
-        value = self.env["ir.config_parameter"].sudo().get_param(PARAM_FALLBACK_PRICE)
+        value = get_param(self.env, PARAM_FALLBACK_PRICE)
         try:
             price = float(value)
         except (TypeError, ValueError):
