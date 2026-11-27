@@ -6,7 +6,7 @@ from unittest.mock import patch
 from odoo.exceptions import UserError
 from odoo.tests import TransactionCase, tagged
 
-from ..models.ifast_connector import PARAM_SECRET, PARAM_SITE_ID, sign_request
+from ..models.ifast_connector import PARAM_SECRET, PARAM_SITE_ID, set_param, sign_request
 
 
 class FakeResponse:
@@ -23,9 +23,8 @@ class TestIfastExpress(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        params = cls.env["ir.config_parameter"].sudo()
-        params.set_param(PARAM_SITE_ID, "od_0123456789abcdef01234567")
-        params.set_param(PARAM_SECRET, "test-secret")
+        set_param(cls.env, PARAM_SITE_ID, "od_0123456789abcdef01234567")
+        set_param(cls.env, PARAM_SECRET, "test-secret")
         cls.carrier = cls.env.ref("ifast_express.delivery_carrier_ifast")
         cls.partner = cls.env["res.partner"].create({"name": "Sara Ali", "city": "Dubai", "country_id": cls.env.ref("base.ae").id})
         cls.product = cls.env["product.product"].create({"name": "Blue Mug", "type": "consu", "list_price": 35})
@@ -121,6 +120,6 @@ class TestIfastExpress(TransactionCase):
         self.assertTrue(self.carrier.is_published)
 
     def test_not_connected_says_so(self):
-        self.env["ir.config_parameter"].sudo().set_param(PARAM_SITE_ID, False)
+        set_param(self.env, PARAM_SITE_ID, False)
         with self.assertRaises(UserError):
             self.env["ifast.connector"].action_open_console()

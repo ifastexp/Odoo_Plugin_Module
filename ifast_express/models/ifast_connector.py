@@ -32,6 +32,21 @@ TIMEOUT = 30
 EVENT_TIMEOUT = 5
 
 
+def get_param(env, key, default=False):
+    """A system parameter, on every Odoo version: Odoo 20 replaced get_param/set_param with typed get_str/set_str."""
+    params = env["ir.config_parameter"].sudo()
+    if hasattr(params, "get_str"):
+        return params.get_str(key) or default
+    return params.get_param(key, default)
+
+
+def set_param(env, key, value):
+    params = env["ir.config_parameter"].sudo()
+    if hasattr(params, "set_str"):
+        return params.set_str(key, value)
+    return params.set_param(key, value)
+
+
 def _b64url(raw):
     return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
 
@@ -69,7 +84,7 @@ class IfastConnector(models.AbstractModel):
 
     @api.model
     def _param(self, key, default=False):
-        return self.env["ir.config_parameter"].sudo().get_param(key, default)
+        return get_param(self.env, key, default)
 
     @api.model
     def _service_url(self):
@@ -155,18 +170,17 @@ class IfastConnector(models.AbstractModel):
             raise UserError(_("iFAST needs this Odoo's public https address. Set it in Settings > iFAST Express (Public Odoo address)."))
         self._remove_api_keys()
         api_key = self._new_api_key()
-        self.env["ir.config_parameter"].sudo().set_param(PARAM_PENDING, api_key)
+        set_param(self.env, PARAM_PENDING, api_key)
         return {"type": "ir.actions.server", "id": self.env.ref("ifast_express.action_ifast_connect_finish").id}
 
     @api.model
     def action_connect_finish(self):
         if not self.env.user.has_group("base.group_system"):
             raise UserError(_("Only an administrator can connect iFAST."))
-        params = self.env["ir.config_parameter"].sudo()
-        api_key = params.get_param(PARAM_PENDING)
+        api_key = get_param(self.env, PARAM_PENDING)
         if not api_key:
             raise UserError(_("Click Connect iFAST again."))
-        params.set_param(PARAM_PENDING, False)
+        set_param(self.env, PARAM_PENDING, False)
         module = self.env["ir.module.module"].sudo().search([("name", "=", "ifast_express")], limit=1)
         payload = {
             "url": self._public_url(),
@@ -183,8 +197,8 @@ class IfastConnector(models.AbstractModel):
         data = self._read_response(response)
         if not data.get("site_id") or not data.get("site_secret"):
             raise UserError(_("iFAST did not finish the connection. Please try again."))
-        params.set_param(PARAM_SITE_ID, data["site_id"])
-        params.set_param(PARAM_SECRET, data["site_secret"])
+        set_param(self.env, PARAM_SITE_ID, data["site_id"])
+        set_param(self.env, PARAM_SECRET, data["site_secret"])
         self._publish_on_website()
         return self.action_open_console()
 
@@ -205,9 +219,8 @@ class IfastConnector(models.AbstractModel):
                 self._signed_post("/odoo/events", {"event": "site.disconnect"}, timeout=EVENT_TIMEOUT)
             except UserError as error:
                 _logger.warning("iFAST disconnect could not reach the service: %s", error)
-        params = self.env["ir.config_parameter"].sudo()
-        params.set_param(PARAM_SITE_ID, False)
-        params.set_param(PARAM_SECRET, False)
+        set_param(self.env, PARAM_SITE_ID, False)
+        set_param(self.env, PARAM_SECRET, False)
         self._remove_api_keys()
         return {"type": "ir.actions.client", "tag": "reload"}
 
